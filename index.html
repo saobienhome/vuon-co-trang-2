@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AgriFarm Pro - Quy Hoạch Linh Hoạt Hàng Lối & Cây Lẻ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; touch-action: none; }
+    .infinite-bg-light {
+      background-color: #faf9f6;
+      background-image: radial-gradient(#e3e1d9 2px, transparent 2px);
+      background-size: 40px 40px;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    .arrow-toggle { transition: transform 0.2s ease; }
+    .collapsed .arrow-toggle { transform: rotate(-90deg); }
+    .collapsed .accordion-content { display: none; }
+
+    @keyframes pulse-sync {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .syncing-dot { animation: pulse-sync 1.5s infinite; }
+  </style>
+</head>
+<body class="bg-stone-100 text-stone-800 min-h-screen flex flex-col overflow-hidden select-none">
+
+  <!-- TOP HEADER & ĐỒNG BỘ ĐÁM MÂY -->
+  <header class="bg-white border-b border-stone-200 z-30">
+    <div class="px-4 py-2.5 flex items-center justify-between border-b border-stone-100">
+      <div class="flex items-center space-x-2">
+        <span class="text-xl">🏡</span>
+        <div>
+          <h1 class="text-xs font-black text-emerald-600 uppercase tracking-wider flex items-center gap-1.5">
+            AgriFarm Cloud Sync
+            <span id="cloud-status" class="w-2 h-2 rounded-full bg-emerald-500 syncing-dot inline-block" title="Đã kết nối đám mây"></span>
+          </h1>
+          <p class="text-[10px] text-stone-500 font-medium">Quy hoạch hàng lối rẫy tự do • Đồng bộ gia đình thực tế</p>
+        </div>
+      </div>
+      
+      <!-- Mã chia sẻ vườn hiện tại -->
+      <div id="share-code-box" class="hidden text-xs bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+        <span class="text-[10px] text-emerald-800 font-bold uppercase">Mã gia đình:</span>
+        <span id="txt-share-code" class="font-extrabold text-emerald-600 select-all font-mono tracking-wider">G-XXXX</span>
+        <button onclick="copyShareCode()" class="text-[10px] bg-emerald-600 text-white font-bold px-2 py-0.5 rounded hover:bg-emerald-700 transition-all">Sao chép</button>
+      </div>
+    </div>
+
+    <!-- THANH QUẢN LÝ CÁC VƯỜN ĐANG KẾT NỐI -->
+    <div class="flex items-center bg-stone-50/80 px-2 pt-1.5 overflow-x-auto no-scrollbar border-b border-stone-200">
+      <div id="tabs-container" class="flex items-center space-x-1"></div>
+      
+      <div class="flex items-center space-x-1.5 shrink-0 mx-2 mb-1.5">
+        <button onclick="openCreateGardenModal(true)" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-150 transition-all">
+          ➕ Quy hoạch vườn mới
+        </button>
+        <button onclick="openJoinGardenModal()" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-150 transition-all">
+          🤝 Nhập mã liên kết gia đình
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- THANH CÔNG CỤ DI CHUYỂN / CHỌN / CẮM CÂY -->
+  <div class="bg-white border-b border-stone-200 p-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar py-0.5">
+      <button id="btn-tool-pan" onclick="setTool('pan')" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm flex items-center gap-1 whitespace-nowrap">
+        ✋ Kéo Bản Đồ
+      </button>
+      <button id="btn-tool-select" onclick="setTool('select')" class="px-3 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200 flex items-center gap-1 whitespace-nowrap">
+        ☑️ Chọn Hàng Loạt
+      </button>
+      
+      <!-- CÔNG CỤ CẮM CÂY LẺ THẲNG HÀNG -->
+      <button id="btn-tool-add-single" onclick="setTool('add-single')" class="px-3 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200 flex items-center gap-1 whitespace-nowrap">
+        📍 Cắm Cây Lẻ (Thẳng hàng)
+      </button>
+
+      <!-- CÔNG CỤ THÊM CÂY THEO DÃY -->
+      <button id="btn-tool-add-row" onclick="setTool('add-row')" class="px-3 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200 flex items-center gap-1 whitespace-nowrap">
+        📏 Thêm Dãy Cây
+      </button>
+    </div>
+
+    <div class="flex items-center space-x-1 shrink-0">
+      <button onclick="zoomBtn(-0.15)" class="w-8 h-8 rounded-lg bg-stone-100 text-stone-700 font-bold hover:bg-stone-200">-</button>
+      <span id="txt-zoom" class="text-[11px] font-mono text-stone-500 w-10 text-center">100%</span>
+      <button onclick="zoomBtn(0.15)" class="w-8 h-8 rounded-lg bg-stone-100 text-stone-700 font-bold hover:bg-stone-200">+</button>
+      <button onclick="resetPosition()" class="text-[11px] text-emerald-600 font-semibold px-1.5 hover:underline">Về tâm</button>
+    </div>
+  </div>
+
+  <!-- PHÂN VÙNG LÀM VIỆC CHÍNH -->
+  <div class="flex-1 flex flex-col md:flex-row relative overflow-hidden">
+    
+    <!-- VIEWPORT SƠ ĐỒ BẢN ĐỒ -->
+    <div id="viewport" class="flex-1 relative overflow-hidden infinite-bg-light cursor-grab active:cursor-grabbing">
+      <div id="map-container" class="absolute origin-top-left will-change-transform" style="transform: translate(0px, 0px) scale(1);">
+        <div id="layer-trees" class="absolute pointer-events-auto"></div>
+      </div>
+
+      <!-- Chỉ dẫn chân màn hình -->
+      <div class="absolute bottom-3 left-3 bg-white/95 backdrop-blur shadow border border-stone-200 text-stone-500 p-2.5 rounded-xl text-[11px] max-w-xs pointer-events-none z-10">
+        <p class="font-bold text-stone-800 mb-0.5">💡 Chế độ:</p>
+        <p id="txt-guide">Vuốt tự do bất kỳ đâu để kéo dạo rẫy. Dữ liệu tự động sao lưu lên mây.</p>
+      </div>
+
+      <!-- THANH TÁC VỤ KHOANH CHỌN HÀNG LOẠT -->
+      <div id="batch-bar" class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-stone-900 text-stone-100 px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between gap-4 hidden z-40 w-[92%] max-w-sm">
+        <div class="text-xs">Đã chọn <span id="batch-count" class="font-black text-amber-400 bg-stone-800 px-1.5 py-0.5 rounded">0</span> gốc</div>
+        <div class="flex space-x-1">
+          <button onclick="openBatchModal()" class="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">Ghi chú loạt</button>
+          <button onclick="cancelSelection()" class="bg-stone-800 font-bold text-[11px] px-2 py-1.5 rounded-lg text-stone-400">Hủy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SỔ TAY THU GỌN BÊN PHẢI -->
+    <div id="inspector" class="w-full md:w-[350px] bg-white border-t md:border-t-0 md:border-l border-stone-200 flex flex-col z-10 overflow-y-auto no-scrollbar">
+      
+      <!-- PHẦN 1: SỔ GHI CHÚ CHUNG -->
+      <div id="section-general-notes" class="border-b border-stone-200">
+        <div onclick="toggleSection('section-general-notes')" class="p-3.5 bg-stone-50/50 flex items-center justify-between cursor-pointer select-none border-b border-stone-100">
+          <div class="flex items-center space-x-2">
+            <span class="text-base">📒</span>
+            <span class="text-xs font-extrabold text-stone-800 uppercase tracking-wide">Sổ ghi chú chung khu vườn</span>
+          </div>
+          <span class="arrow-toggle text-stone-400 text-xs font-bold">▼</span>
+        </div>
+        
+        <div class="accordion-content p-4 space-y-3">
+          <div class="flex gap-2">
+            <input id="input-general-note" type="text" placeholder="Nhập nhật ký nhanh cho vườn..." class="flex-1 bg-stone-50 border border-stone-200 text-xs rounded-xl p-2.5 text-stone-800 focus:outline-none">
+            <button onclick="addGeneralNote()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 rounded-xl">Lưu</button>
+          </div>
+          <div id="list-general-notes" class="space-y-2 max-h-[140px] overflow-y-auto no-scrollbar text-xs"></div>
+        </div>
+      </div>
+
+      <!-- PHẦN 2: DANH SÁCH TASK VIỆC -->
+      <div id="section-tasks" class="border-b border-stone-200">
+        <div onclick="toggleSection('section-tasks')" class="p-3.5 bg-stone-50/50 flex items-center justify-between cursor-pointer select-none border-b border-stone-100">
+          <div class="flex items-center space-x-2">
+            <span class="text-base">🛠️</span>
+            <span class="text-xs font-extrabold text-stone-800 uppercase tracking-wide">Task việc cần làm</span>
+          </div>
+          <span class="arrow-toggle text-stone-400 text-xs font-bold">▼</span>
+        </div>
+        
+        <div class="accordion-content p-4 space-y-3">
+          <div class="flex gap-2">
+            <input id="input-task" type="text" placeholder="Thêm đầu việc cần làm gấp..." class="flex-1 bg-stone-50 border border-stone-200 text-xs rounded-xl p-2.5 text-stone-800 focus:outline-none">
+            <button onclick="addTaskItem()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 rounded-xl">Thêm</button>
+          </div>
+          <div id="list-tasks" class="space-y-1.5 max-h-[140px] overflow-y-auto no-scrollbar text-xs"></div>
+        </div>
+      </div>
+
+      <!-- PHẦN 3: XEM CHI TIẾT GỐC CÂY -->
+      <div id="section-tree-detail" class="border-b border-stone-200 hidden">
+        <div onclick="toggleSection('section-tree-detail')" class="p-3.5 bg-emerald-50/60 flex items-center justify-between cursor-pointer select-none border-b border-stone-100">
+          <div class="flex items-center space-x-2">
+            <span class="text-base">📍</span>
+            <span id="ins-title" class="text-xs font-extrabold text-stone-900 uppercase tracking-wide">Cây mục tiêu: #01</span>
+          </div>
+          <span class="arrow-toggle text-stone-400 text-xs font-bold">▼</span>
+        </div>
+
+        <div class="accordion-content p-4 space-y-3.5">
+          <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-stone-200">
+            <div class="text-[10px] text-stone-400 font-medium" id="ins-coords">Tọa độ hàng lối</div>
+            <select id="ins-status" onchange="changeTreeStatus()" class="bg-stone-100 border border-stone-200 text-xs rounded-lg px-2.5 py-1.5 font-bold text-stone-700 focus:outline-none cursor-pointer">
+              <option value="healthy">💚 Khỏe mạnh</option>
+              <option value="warning">💧 Thiếu nước</option>
+              <option value="sick">🦠 Sâu bệnh</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-[10px] font-black text-stone-400 uppercase tracking-wider">Nhật ký của gốc này</h3>
+              <button onclick="openSingleLogModal()" class="text-xs text-emerald-600 font-bold hover:underline">+ Thêm việc</button>
+            </div>
+            <div id="ins-logs-list" class="space-y-2 max-h-[180px] overflow-y-auto pr-1 no-scrollbar text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trạng thái trống -->
+      <div id="ins-empty" class="p-8 text-center text-stone-400 my-auto">
+        <span class="text-3xl block mb-2">📍</span>
+        <p class="text-xs font-semibold">Bấm vào gốc cây để xem chi tiết lịch sử chăm sóc.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL: KHI VÀO APP - CHỌN TẠO VƯỜN HOẶC LIÊN KẾT GIA ĐÌNH -->
+  <div id="modal-welcome" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white border border-stone-200 w-full max-w-sm rounded-3xl p-6 shadow-2xl text-center">
+      <span class="text-4xl">🧑‍🌾</span>
+      <h3 class="text-lg font-black text-stone-900 mt-2">Chào Mừng Đến Với AgriFarm</h3>
+      <p class="text-xs text-stone-500 mt-1 mb-6">Chọn phương thức khởi tạo bản đồ rẫy số hóa của gia đình bạn.</p>
+
+      <div class="space-y-3.5">
+        <button onclick="handleWelcomeChoice('create')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-2xl text-sm transition-all shadow-lg shadow-emerald-600/15">
+          📐 Quy hoạch vườn rẫy mới từ đầu
+        </button>
+        <button onclick="handleWelcomeChoice('join')" class="w-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold py-3.5 rounded-2xl text-sm transition-all border border-stone-200">
+          🤝 Nhập mã liên kết rẫy gia đình
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KHỞI TẠO VƯỜN MỚI -->
+  <div id="modal-create-garden" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border border-stone-200 w-full max-w-sm rounded-2xl p-5 shadow-2xl animate-fade-in">
+      <div class="text-center mb-4">
+        <span class="text-3xl">📐</span>
+        <h3 id="modal-garden-title" class="text-base font-black text-stone-900 mt-1">Khởi Tạo Thiết Lập Vườn</h3>
+        <p class="text-[11px] text-stone-500">Đặt thông số ma trận hàng lối để cắm lưới số tự động.</p>
+      </div>
+      
+      <div class="space-y-3.5 text-xs">
+        <div>
+          <label class="block text-stone-600 font-bold mb-1">Đặt tên mảnh vườn này</label>
+          <input id="garden-name" type="text" placeholder="Ví dụ: Vườn Sầu Riêng, Rẫy Cà Phê..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 font-semibold text-stone-800 focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-stone-600 font-bold mb-1">Số hàng (Ngang)</label>
+            <input id="grid-rows" type="number" value="12" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-center text-sm font-black text-stone-900">
+          </div>
+          <div>
+            <label class="block text-stone-600 font-bold mb-1">Số cột (Dọc)</label>
+            <input id="grid-cols" type="number" value="12" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-center text-sm font-black text-stone-900">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-stone-600 font-bold mb-1">Khoảng cách giữa các cây (Mét)</label>
+          <input id="grid-spacing" type="number" value="4" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 font-bold text-stone-800">
+        </div>
+
+        <div class="flex space-x-2 pt-2">
+          <button id="btn-cancel-garden" onclick="closeCreateGardenModal()" class="flex-1 bg-stone-100 hover:bg-stone-200 py-2.5 rounded-xl font-bold text-stone-600">Hủy bỏ</button>
+          <button onclick="submitCreateGarden()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 rounded-xl font-bold text-white shadow-md">Tạo Vườn Ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NHẬP MÃ ĐỂ VÀO VƯỜN CỦA NGƯỜI THÂN -->
+  <div id="modal-join-garden" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border border-stone-200 w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <div class="text-center mb-4">
+        <span class="text-3xl">🤝</span>
+        <h3 class="text-base font-black text-stone-900 mt-1">Liên Kết Rẫy Gia Đình</h3>
+        <p class="text-[11px] text-stone-500">Nhập mã liên kết (Share Code) của vườn người thân gửi cho bạn.</p>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-stone-600 font-bold mb-1">Mã liên kết rẫy (Share Code)</label>
+          <input id="join-garden-code" type="text" placeholder="Ví dụ: G-ABCD123" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-center font-black tracking-wider text-stone-900 text-sm focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <div class="flex space-x-2 pt-2">
+          <button onclick="closeJoinGardenModal()" class="flex-1 bg-stone-100 py-2.5 rounded-xl font-bold text-stone-600">Hủy</button>
+          <button onclick="submitJoinGarden()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 rounded-xl font-bold text-white shadow-md">Đồng Bộ & Truy Cập</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: THÊM CÂY THEO DÃY (ROW GENERATOR) -->
+  <div id="modal-add-row" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border border-stone-200 w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <div class="text-center mb-3">
+        <span class="text-3xl">📏</span>
+        <h3 class="text-base font-black text-stone-900 mt-1">Thêm Dãy Cây Thẳng Hàng</h3>
+        <p class="text-[11px] text-stone-500">Hệ thống sẽ tự động đặt thẳng tắp dãy cây mới nối tiếp từ điểm bạn đã chọn.</p>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-stone-600 font-bold mb-1">Chiều kéo dài dãy cây</label>
+          <select id="row-direction" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 font-bold text-stone-800 focus:outline-none">
+            <option value="horizontal">➡️ Trồng Hàng Ngang (Sang phải)</option>
+            <option value="vertical">⬇️ Trồng Hàng Dọc (Đi xuống)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-stone-600 font-bold mb-1">Số lượng gốc cây muốn thêm</label>
+          <input id="row-count" type="number" value="5" min="1" max="100" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 font-black text-stone-900 text-center text-sm focus:outline-none">
+        </div>
+
+        <div class="flex space-x-2 pt-2">
+          <button onclick="closeAddRowModal()" class="flex-1 bg-stone-100 py-2.5 rounded-xl font-bold text-stone-600">Hủy</button>
+          <button onclick="submitAddRowOfTrees()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 rounded-xl font-bold text-white shadow-md">Xác Nhận Trồng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIALOG: THÊM NHẬT KÝ 1 CÂY -->
+  <div id="modal-log" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h3 class="text-sm font-bold text-stone-900 mb-3">Ghi Việc Cho Gốc Cây</h3>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-stone-600 mb-1">Công việc làm rẫy</label>
+          <select id="field-action" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2 text-stone-800 focus:outline-none">
+            <option value="Rải phân">💩 Rải phân bón gốc</option>
+            <option value="Xịt thuốc">🧪 Phun xịt thuốc ngừa sâu bệnh</option>
+            <option value="Cắt cỏ">✂️ Phát phát dọn cỏ bồn rẫy</option>
+            <option value="Tưới nước">💧 Bật béc bơm nước</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-stone-600 mb-1">Vật tư sử dụng</label>
+          <input id="field-material" type="text" placeholder="Ví dụ: NPK, Anvil..." class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2 text-stone-800 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-stone-600 mb-1">Ghi chú chi tiết</label>
+          <textarea id="field-notes" rows="2" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2 text-stone-800 focus:outline-none"></textarea>
+        </div>
+        <div class="flex space-x-2 pt-1">
+          <button onclick="closeSingleLogModal()" class="flex-1 bg-stone-100 py-2 rounded-lg font-bold text-stone-600">Hủy</button>
+          <button onclick="saveSingleLog()" class="flex-1 bg-emerald-600 py-2 rounded-lg font-bold text-white">Lưu Lại</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIALOG: GHI NHẬT KÝ ĐỒNG LOẠT -->
+  <div id="modal-batch" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h3 class="text-sm font-bold text-stone-900 mb-2">🌿 Ghi Nhật Ký Đồng Loạt Ô Rẫy</h3>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-stone-600 mb-1">Tác vụ đồng loạt khu vực</label>
+          <select id="batch-action" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2 text-stone-800 focus:outline-none">
+            <option value="Rải phân">💩 Rải bón phân lân loạt</option>
+            <option value="Xịt thuốc">🧪 Phun xịt thuốc trị nấm loạt</option>
+            <option value="Cắt cỏ">✂️ Thuê máy phát cỏ hàng loạt</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-stone-600 mb-1">Tên phân/thuốc vật tư</label>
+          <input id="batch-material" type="text" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2 text-stone-800 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-stone-600 mb-1">Ghi chú chung</label>
+          <textarea id="batch-notes" rows="2" class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2 text-stone-800 focus:outline-none"></textarea>
+        </div>
+        <div class="flex space-x-2 pt-1">
+          <button onclick="closeBatchModal()" class="flex-1 bg-stone-100 py-2 rounded-lg font-bold text-stone-600">Hủy</button>
+          <button onclick="saveBatchLog()" class="flex-1 bg-emerald-600 py-2 rounded-lg font-bold text-white">Áp Dụng Loạt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 bg-stone-900 text-stone-100 text-xs font-bold px-4 py-2 rounded-xl shadow-lg z-50 hidden"></div>
+
+  <!-- SỬ DỤNG MODULE SỐ HÓA ĐÁM MÂY TỰ ĐỘNG CHUẨN CLOUD FIRESTORE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Khởi tạo các cấu hình được cấp bởi môi trường
+    const firebaseConfig = JSON.parse(__firebase_config);
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    let currentUser = null;
+    let gardensList = []; 
+    let activeGardenId = null;
+    let activeListeners = {}; // Quản lý vòng lặp đăng ký onSnapshot thời gian thực
+
+    let currentTool = 'pan'; // pan, select, add-single, add-row
+    let selectedTreeId = null;
+    let selectedBatchIds = [];
+
+    // Tọa độ góc nhìn rẫy
+    let posX = window.innerWidth / 2 - 100;
+    let posY = window.innerHeight / 2 - 120;
+    let scale = 0.7;
+
+    let isPointerDown = false;
+    let isDraggingMap = false;
+    let pointerStartX = 0, pointerStartY = 0;
+
+    // Lưu vết tọa độ tạm khi nhấn thêm dãy cây
+    let pendingRowStartX = 0;
+    let pendingRowStartY = 0;
+
+    const viewport = document.getElementById('viewport');
+    const container = document.getElementById('map-container');
+    const layerTrees = document.getElementById('layer-trees');
+
+    // 1. ĐỒNG BỘ ĐÁM MÂY VÀ KHỞI TẠO TÀI KHOẢN
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        showToast("Lỗi kết nối đám mây, đang thử lại...");
+      }
+    };
+
+    initAuth();
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        currentUser = user;
+        document.getElementById('cloud-status').className = "w-2.5 h-2.5 rounded-full bg-emerald-500 syncing-dot inline-block";
+        loadUserProfileData(user.uid);
+      }
+    });
+
+    async function loadUserProfileData(userId) {
+      if (!userId) return;
+      const profileDocRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'data');
+      
+      try {
+        const snap = await getDoc(profileDocRef);
+        if (snap.exists() && snap.data().joinedGardens && snap.data().joinedGardens.length > 0) {
+          document.getElementById('modal-welcome').classList.add('hidden');
+          const gardens = snap.data().joinedGardens;
+          gardens.forEach(gId => {
+            subscribeToGardenRealtime(gId);
+          });
+        } else {
+          document.getElementById('modal-welcome').classList.remove('hidden');
+        }
+      } catch (err) {
+        document.getElementById('modal-welcome').classList.remove('hidden');
+      }
+    }
+
+    function subscribeToGardenRealtime(gardenId) {
+      if (activeListeners[gardenId]) return;
+
+      const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gardens', gardenId);
+      
+      const unsubscribe = onSnapshot(docRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const updatedData = docSnap.data();
+          const index = gardensList.findIndex(g => g.id === gardenId);
+          if (index > -1) {
+            gardensList[index] = { ...gardensList[index], ...updatedData };
+          } else {
+            gardensList.push({ id: gardenId, ...updatedData });
+          }
+
+          if (activeGardenId === null || activeGardenId === gardenId) {
+            if (activeGardenId === null) {
+              activeGardenId = gardenId;
+            }
+            switchGardenTab(activeGardenId);
+          } else {
+            renderGardenTabsLayout();
+          }
+        }
+      }, (error) => {
+        showToast("Lỗi đồng bộ vườn rẫy.");
+      });
+
+      activeListeners[gardenId] = unsubscribe;
+    }
+
+    window.handleWelcomeChoice = function(choice) {
+      document.getElementById('modal-welcome').classList.add('hidden');
+      if (choice === 'create') {
+        openCreateGardenModal(false);
+      } else if (choice === 'join') {
+        openJoinGardenModal();
+      }
+    };
+
+    window.openCreateGardenModal = function(isSecondary = false) {
+      document.getElementById('modal-create-garden').classList.remove('hidden');
+      const cancelBtn = document.getElementById('btn-cancel-garden');
+      if (isSecondary) {
+        document.getElementById('modal-garden-title').textContent = "📐 Quy Hoạch Thêm Mảnh Vườn Khác";
+        cancelBtn.classList.remove('hidden');
+        document.getElementById('garden-name').value = `Mảnh Vườn Thứ ${gardensList.length + 1}`;
+      } else {
+        document.getElementById('modal-garden-title').textContent = "Khởi Tạo Thiết Lập Vườn Của Bạn";
+        cancelBtn.classList.add('hidden');
+        document.getElementById('garden-name').value = "Mảnh Vườn Số 1";
+      }
+    };
+
+    window.closeCreateGardenModal = function() {
+      document.getElementById('modal-create-garden').classList.add('hidden');
+    };
+
+    window.submitCreateGarden = async function() {
+      if (!currentUser) return;
+      const name = document.getElementById('garden-name').value.trim() || `Mảnh Vườn #${gardensList.length + 1}`;
+      const rows = parseInt(document.getElementById('grid-rows').value) || 12;
+      const cols = parseInt(document.getElementById('grid-cols').value) || 12;
+      const spacingMeters = parseFloat(document.getElementById('grid-spacing').value) || 4;
+
+      const pixelSpacing = spacingMeters * 12; 
+      const shareCode = 'G-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+      
+      let treesArray = [];
+      let treeCounter = 1;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          treesArray.push({
+            id: `T-${shareCode}-${treeCounter}`,
+            codeNum: treeCounter,
+            x: r * pixelSpacing,
+            y: c * pixelSpacing,
+            status: 'healthy',
+            logs: [{ action: 'Cắm lưới', material: 'Tự động', date: getTodayStr(), notes: `Lưới cây hàng lối.` }]
+          });
+          treeCounter++;
+        }
+      }
+
+      const gardenData = {
+        name: name,
+        rows: rows,
+        cols: cols,
+        spacing: spacingMeters,
+        shareCode: shareCode,
+        trees: treesArray,
+        generalNotes: [{ text: "Khởi tạo thành lập vườn rẫy.", date: getTodayStr() }],
+        tasks: [{ text: "Bón lót phân gốc đầu mùa", done: false }]
+      };
+
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gardens', shareCode), gardenData);
+
+        const userRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'data');
+        await setDoc(userRef, {
+          joinedGardens: arrayUnion(shareCode)
+        }, { merge: true });
+
+        closeCreateGardenModal();
+        subscribeToGardenRealtime(shareCode);
+        showToast(`Tạo thành công mảnh vườn: ${name}!`);
+      } catch (err) {
+        showToast("Lỗi đồng bộ máy chủ!");
+      }
+    };
+
+    window.openJoinGardenModal = function() {
+      document.getElementById('modal-join-garden').classList.remove('hidden');
+      document.getElementById('join-garden-code').value = '';
+    };
+
+    window.closeJoinGardenModal = function() {
+      document.getElementById('modal-join-garden').classList.add('hidden');
+    };
+
+    window.submitJoinGarden = async function() {
+      if (!currentUser) return;
+      const codeInput = document.getElementById('join-garden-code').value.trim().toUpperCase();
+      if (!codeInput) {
+        showToast("Vui lòng nhập mã chia sẻ!");
+        return;
+      }
+
+      try {
+        const gardenRef = doc(db, 'artifacts', appId, 'public', 'data', 'gardens', codeInput);
+        const gardenSnap = await getDoc(gardenRef);
+
+        if (gardenSnap.exists()) {
+          const userRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'data');
+          await setDoc(userRef, {
+            joinedGardens: arrayUnion(codeInput)
+          }, { merge: true });
+
+          closeJoinGardenModal();
+          subscribeToGardenRealtime(codeInput);
+          showToast(`🏡 Đồng bộ thành công vườn: ${gardenSnap.data().name}!`);
+        } else {
+          showToast("❌ Không tìm thấy mã rẫy gia đình này!");
+        }
+      } catch (err) {
+        showToast("Lỗi tìm kiếm liên kết.");
+      }
+    };
+
+    async function syncGardenToCloud(gardenId, changes) {
+      if (!currentUser || !gardenId) return;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'gardens', gardenId);
+        await updateDoc(docRef, changes);
+      } catch (err) {
+        showToast("Mất kết nối! Đang lưu tạm trên máy...");
+      }
+    }
+
+    // 2. PHÂN LOẠI CÔNG CỤ THAO TÁC RẪY
+    window.setTool = function(tool) {
+      currentTool = tool;
+      const buttons = ['pan', 'select', 'add-single', 'add-row'];
+      
+      buttons.forEach(t => {
+        const btn = document.getElementById(`btn-tool-${t}`);
+        if(!btn) return;
+        btn.className = (t === tool) 
+          ? "px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm flex items-center gap-1 whitespace-nowrap"
+          : "px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200 flex items-center gap-1 whitespace-nowrap";
+      });
+
+      const guide = document.getElementById('txt-guide');
+      if (tool === 'pan') {
+        guide.textContent = 'Chế độ xem: Bấm vào một cây để xem bệnh lý, vuốt kéo tự do để di chuyển map.';
+      } else if (tool === 'select') {
+        guide.textContent = '☑️ Chế độ chọn loạt: Bấm chạm trực tiếp vào các chấm cây để gom nhóm xử lý.';
+        selectedTreeId = null; selectSingleTree(null);
+      } else if (tool === 'add-single') {
+        guide.textContent = '📍 Cắm cây lẻ: Click bất kỳ đâu trên bản đồ, cây mới sẽ tự bắt dính thẳng hàng với rẫy.';
+        selectedTreeId = null; selectSingleTree(null);
+      } else if (tool === 'add-row') {
+        guide.textContent = '📏 Thêm dãy cây: Click vào điểm trống để định gốc bắt đầu vẽ một dãy cây.';
+        selectedTreeId = null; selectSingleTree(null);
+      }
+    };
+
+    // 3. THAO TÁC CẮM CÂY LẺ & DÃY CÂY THẲNG HÀNG
+    // Đóng mở hộp thoại thêm dãy cây
+    window.openAddRowModal = function(x, y) {
+      pendingRowStartX = x;
+      pendingRowStartY = y;
+      document.getElementById('modal-add-row').classList.remove('hidden');
+    };
+
+    window.closeAddRowModal = function() {
+      document.getElementById('modal-add-row').classList.add('hidden');
+    };
+
+    // Thực thi thêm một cây đơn lẻ cực kỳ chuẩn hàng nhờ Grid-Snapping
+    async function addSingleTreeAtCoords(snappedX, snappedY) {
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+      if (!currentGarden) return;
+
+      // Tránh cắm trùng tọa độ đã có cây
+      const duplicate = currentGarden.trees.find(t => t.x === snappedX && t.y === snappedY);
+      if (duplicate) {
+        showToast("⚠️ Vị trí này đã có cây rồi! Vui lòng chọn điểm khác.");
+        return;
+      }
+
+      const nextNum = currentGarden.trees.length > 0 
+        ? Math.max(...currentGarden.trees.map(t => t.codeNum)) + 1 
+        : 1;
+
+      const newTree = {
+        id: `T-${currentGarden.id}-${nextNum}`,
+        codeNum: nextNum,
+        x: snappedX,
+        y: snappedY,
+        status: 'healthy',
+        logs: [{ action: 'Cắm lẻ', material: 'Thủ công', date: getTodayStr(), notes: 'Đã cắm lẻ một cây dặm góc rẫy.' }]
+      };
+
+      currentGarden.trees.push(newTree);
+      renderTreesOnMap();
+      selectSingleTree(newTree.id);
+
+      // Đồng bộ vĩnh viễn lên mây
+      await syncGardenToCloud(activeGardenId, { trees: currentGarden.trees });
+      showToast(`🎯 Đã dặm thêm cây lẻ #${nextNum} thẳng hàng!`);
+    }
+
+    // Thực thi cắm cả một dãy cây thẳng tắp (Hàng dọc / hàng ngang)
+    window.submitAddRowOfTrees = async function() {
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+      if (!currentGarden) return;
+
+      const direction = document.getElementById('row-direction').value;
+      const count = parseInt(document.getElementById('row-count').value) || 5;
+      const pixelSpacing = currentGarden.spacing * 12; // 1 mét thực địa = 12px
+
+      let currentMaxNum = currentGarden.trees.length > 0 
+        ? Math.max(...currentGarden.trees.map(t => t.codeNum)) 
+        : 0;
+
+      let treesAddedCount = 0;
+
+      for (let i = 0; i < count; i++) {
+        let targetX = pendingRowStartX;
+        let targetY = pendingRowStartY;
+
+        if (direction === 'horizontal') {
+          targetX = pendingRowStartX + (i * pixelSpacing);
+        } else {
+          targetY = pendingRowStartY + (i * pixelSpacing);
+        }
+
+        // Chỉ thêm nếu ô đất chưa có cây
+        const exists = currentGarden.trees.some(t => t.x === targetX && t.y === targetY);
+        if (!exists) {
+          currentMaxNum++;
+          currentGarden.trees.push({
+            id: `T-${currentGarden.id}-${currentMaxNum}`,
+            codeNum: currentMaxNum,
+            x: targetX,
+            y: targetY,
+            status: 'healthy',
+            logs: [{ action: 'Cắm dãy', material: 'Thủ công theo hàng', date: getTodayStr(), notes: `Trồng tự động trong chuỗi dãy ${count} cây.` }]
+          });
+          treesAddedCount++;
+        }
+      }
+
+      closeAddRowModal();
+      setTool('pan');
+      renderTreesOnMap();
+
+      await syncGardenToCloud(activeGardenId, { trees: currentGarden.trees });
+      showToast(`📏 Quy hoạch xong dãy rẫy! Đã thêm ${treesAddedCount} cây song song.`);
+    };
+
+    // 4. KHỞI TẠO CÁC SỰ KIỆN CẢM ỨNG DI ĐỘNG MƯỢT MÀ
+    function initInteraction() {
+      viewport.addEventListener('pointerdown', function(e) {
+        if (!activeGardenId) return;
+        
+        isPointerDown = true;
+        isDraggingMap = false; 
+        pointerStartX = e.clientX - posX;
+        pointerStartY = e.clientY - posY;
+        viewport.setPointerCapture(e.pointerId);
+      });
+
+      viewport.addEventListener('pointermove', function(e) {
+        if (!isPointerDown) return;
+        
+        const deltaX = Math.abs(e.clientX - (pointerStartX + posX));
+        const deltaY = Math.abs(e.clientY - (pointerStartY + posY));
+        
+        if (deltaX > 4 || deltaY > 4) {
+          isDraggingMap = true;
+        }
+
+        if (isDraggingMap && currentTool === 'pan') {
+          posX = e.clientX - pointerStartX;
+          posY = e.clientY - pointerStartY;
+          updateTransform();
+        }
+      });
+
+      viewport.addEventListener('pointerup', function(e) {
+        isPointerDown = false;
+        if (!activeGardenId || isDraggingMap) return;
+
+        // BẮT SỰ KIỆN CLICK VÀO ĐẤT TRỐNG ĐỂ TRỒNG CÂY
+        const worldPos = screenToWorld(e.clientX, e.clientY);
+        const currentGarden = gardensList.find(g => g.id === activeGardenId);
+        if (!currentGarden) return;
+
+        // Tự động làm tròn bắt dính thẳng hàng
+        const snapUnit = currentGarden.spacing * 12;
+        const snappedX = Math.round(worldPos.x / snapUnit) * snapUnit;
+        const snappedY = Math.round(worldPos.y / snapUnit) * snapUnit;
+
+        if (currentTool === 'add-single') {
+          addSingleTreeAtCoords(snappedX, snappedY);
+        } else if (currentTool === 'add-row') {
+          openAddRowModal(snappedX, snappedY);
+        }
+      });
+
+      viewport.addEventListener('wheel', function(e) {
+        e.preventDefault();
+        applyZoom(e.deltaY < 0 ? 1.1 : 0.9, e.clientX, e.clientY);
+      }, { passive: false });
+    }
+
+    window.toggleSection = function(id) {
+      document.getElementById(id).classList.toggle('collapsed');
+    };
+
+    function handleTreeClick(treeId) {
+      if (isDraggingMap) return; 
+
+      if (currentTool === 'select') {
+        if (selectedBatchIds.includes(treeId)) {
+          selectedBatchIds = selectedBatchIds.filter(id => id !== treeId);
+        } else {
+          selectedBatchIds.push(treeId);
+        }
+        const bar = document.getElementById('batch-bar');
+        if (selectedBatchIds.length > 0) {
+          document.getElementById('batch-count').textContent = selectedBatchIds.length;
+          bar.classList.remove('hidden');
+        } else {
+          bar.classList.add('hidden');
+        }
+        renderTreesOnMap();
+      } else {
+        selectSingleTree(treeId);
+      }
+    }
+
+    function renderTreesOnMap() {
+      const layer = document.getElementById('layer-trees');
+      layer.innerHTML = '';
+      if (!activeGardenId) return;
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+
+      currentGarden.trees.forEach(tree => {
+        const el = document.createElement('div');
+        el.id = `tree-${tree.id}`;
+        
+        let colorClass = 'bg-emerald-500 text-white';
+        if (tree.status === 'warning') colorClass = 'bg-amber-500 text-white';
+        if (tree.status === 'sick') colorClass = 'bg-red-500 text-white';
+
+        let borderStyle = 'border border-stone-900/40';
+        if (selectedTreeId === tree.id) {
+          borderStyle = 'border-4 border-stone-900 scale-125 z-10 shadow-lg';
+        } else if (selectedBatchIds.includes(tree.id)) {
+          borderStyle = 'border-4 border-amber-400 scale-115 shadow-xl ring-2 ring-amber-400/30';
+        }
+
+        el.className = `absolute transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[8px] font-black cursor-pointer transition-all ${colorClass} ${borderStyle}`;
+        el.style.left = `${tree.x}px`;
+        el.style.top = `${tree.y}px`;
+        el.innerHTML = `<span>${tree.codeNum}</span>`;
+
+        el.addEventListener('pointerup', (e) => {
+          e.stopPropagation();
+          handleTreeClick(tree.id);
+        });
+
+        layer.appendChild(el);
+      });
+
+      document.getElementById('txt-total').textContent = currentGarden.trees.length;
+    }
+
+    function selectSingleTree(id) {
+      selectedTreeId = id;
+      if (id) { selectedBatchIds = []; document.getElementById('batch-bar').classList.add('hidden'); }
+      renderTreesOnMap();
+
+      const detailSection = document.getElementById('section-tree-detail');
+      const emptyEl = document.getElementById('ins-empty');
+      if (!id) { detailSection.classList.add('hidden'); emptyEl.classList.remove('hidden'); return; }
+      
+      detailSection.classList.remove('hidden');
+      detailSection.classList.remove('collapsed');
+      emptyEl.classList.add('hidden');
+
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+      const tree = currentGarden.trees.find(t => t.id === id);
+      
+      document.getElementById('ins-title').textContent = `Cây mục tiêu: #${tree.codeNum}`;
+      document.getElementById('ins-coords').textContent = `Tọa độ rẫy: X ${tree.x} | Y ${tree.y}`;
+      document.getElementById('ins-status').value = tree.status;
+
+      const logsBox = document.getElementById('ins-logs-list');
+      logsBox.innerHTML = '';
+
+      tree.logs.forEach(log => {
+        let icon = '📝';
+        if (log.action === 'Rải phân') icon = '💩';
+        if (log.action === 'Xịt thuốc') icon = '🧪';
+        if (log.action === 'Cắt cỏ') icon = '✂️';
+        if (log.action === 'Tưới nước') icon = '💧';
+
+        const item = document.createElement('div');
+        item.className = 'bg-stone-50 border border-stone-200 p-2 rounded-xl';
+        item.innerHTML = `
+          <div class="flex items-center justify-between font-bold text-stone-700 text-[11px]">
+            <span>${icon} ${log.action}: <span class="text-emerald-600">${log.material}</span></span>
+            <span class="text-[9px] text-stone-400">${log.date}</span>
+          </div>
+          <p class="text-[10px] text-stone-500 mt-0.5 font-medium">${log.notes || ''}</p>
+        `;
+        logsBox.appendChild(item);
+      });
+    }
+
+    window.changeTreeStatus = function() {
+      if (!selectedTreeId || !activeGardenId) return;
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+      const tree = currentGarden.trees.find(t => t.id === selectedTreeId);
+      tree.status = document.getElementById('ins-status').value;
+      
+      renderTreesOnMap();
+      syncGardenToCloud(activeGardenId, { trees: currentGarden.trees });
+      showToast('Đã lưu trạng thái gốc cây!');
+    };
+
+    window.addGeneralNote = function() {
+      const txt = document.getElementById('input-general-note').value.trim();
+      if (!txt || !activeGardenId) return;
+      const g = gardensList.find(g => g.id === activeGardenId);
+      if(!g.generalNotes) g.generalNotes = [];
+      g.generalNotes.unshift({ text: txt, date: getTodayStr() });
+      document.getElementById('input-general-note').value = '';
+      
+      renderGeneralNotes();
+      syncGardenToCloud(activeGardenId, { generalNotes: g.generalNotes });
+      showToast('Đã lưu ghi chú chung vườn!');
+    };
+
+    function renderGeneralNotes() {
+      const box = document.getElementById('list-general-notes');
+      box.innerHTML = '';
+      if (!activeGardenId) return;
+      const g = gardensList.find(g => g.id === activeGardenId);
+      if(!g.generalNotes || g.generalNotes.length === 0) {
+        box.innerHTML = `<p class="text-stone-400 italic py-2 text-center">Chưa có nhật ký chung.</p>`;
+        return;
+      }
+      g.generalNotes.forEach(n => {
+        const item = document.createElement('div');
+        item.className = 'p-2 bg-stone-50 border border-stone-200 rounded-lg flex justify-between items-start';
+        item.innerHTML = `<span class="font-medium text-stone-700">${n.text}</span><span class="text-[9px] text-stone-400 shrink-0 ml-2">${n.date}</span>`;
+        box.appendChild(item);
+      });
+    }
+
+    window.addTaskItem = function() {
+      const txt = document.getElementById('input-task').value.trim();
+      if (!txt || !activeGardenId) return;
+      const g = gardensList.find(g => g.id === activeGardenId);
+      if(!g.tasks) g.tasks = [];
+      g.tasks.push({ text: txt, done: false });
+      document.getElementById('input-task').value = '';
+      
+      renderTasks();
+      syncGardenToCloud(activeGardenId, { tasks: g.tasks });
+    };
+
+    window.toggleTaskStatus = function(index) {
+      const g = gardensList.find(g => g.id === activeGardenId);
+      g.tasks[index].done = !g.tasks[index].done;
+      renderTasks();
+      syncGardenToCloud(activeGardenId, { tasks: g.tasks });
+    };
+
+    function renderTasks() {
+      const box = document.getElementById('list-tasks');
+      box.innerHTML = '';
+      if (!activeGardenId) return;
+      const g = gardensList.find(g => g.id === activeGardenId);
+      if(!g.tasks || g.tasks.length === 0) {
+        box.innerHTML = `<p class="text-stone-400 italic py-2 text-center">Chưa có đầu việc cần làm.</p>`;
+        return;
+      }
+      g.tasks.forEach((t, i) => {
+        const item = document.createElement('div');
+        item.className = `p-2 rounded-lg border flex items-center space-x-2 cursor-pointer ${t.done ? 'bg-stone-50 border-stone-200 line-through text-stone-400' : 'bg-indigo-50/40 border-indigo-100 text-stone-700'}`;
+        
+        item.addEventListener('pointerup', () => {
+          window.toggleTaskStatus(i);
+        });
+        
+        item.innerHTML = `<span>${t.done ? '✅' : '📌'}</span> <span class="font-semibold">${t.text}</span>`;
+        box.appendChild(item);
+      });
+    }
+
+    function renderGardenTabsLayout() {
+      const container = document.getElementById('tabs-container');
+      container.innerHTML = '';
+      gardensList.forEach(garden => {
+        const isActive = garden.id === activeGardenId;
+        const tabBtn = document.createElement('button');
+        tabBtn.className = isActive
+          ? "px-4 py-2 mb-[-1px] rounded-t-xl text-xs font-black bg-white border-t border-x border-stone-200 text-emerald-600 flex items-center space-x-1.5 shadow-[0_-2px_6px_rgba(0,0,0,0.02)]"
+          : "px-4 py-2 mb-[-1px] rounded-t-xl text-xs font-medium bg-transparent text-stone-500 hover:text-stone-800 border-t border-x border-transparent flex items-center space-x-1.5";
+        tabBtn.innerHTML = `<span>🏡</span> <span class="max-w-[120px] truncate">${garden.name}</span>`;
+        
+        tabBtn.addEventListener('pointerup', () => {
+          switchGardenTab(garden.id);
+        });
+
+        container.appendChild(tabBtn);
+      });
+    }
+
+    function switchGardenTab(id) {
+      activeGardenId = id;
+      cancelSelection();
+      selectSingleTree(null);
+      renderGardenTabsLayout();
+      
+      const currentGarden = gardensList.find(g => g.id === id);
+      if (currentGarden) {
+        document.getElementById('share-code-box').classList.remove('hidden');
+        document.getElementById('txt-share-code').textContent = currentGarden.id;
+        
+        renderTreesOnMap();
+        renderGeneralNotes();
+        renderTasks();
+      }
+      setTool('pan'); 
+    }
+
+    function updateTransform() {
+      container.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
+      document.getElementById('txt-zoom').textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    window.zoomBtn = function(delta) {
+      applyZoom(delta > 0 ? 1.15 : 0.85, window.innerWidth / 2, window.innerHeight / 2);
+    };
+
+    function applyZoom(factor, clientX, clientY) {
+      const rect = viewport.getBoundingClientRect();
+      const mouseX = clientX - rect.left;
+      const mouseY = clientY - rect.top;
+      posX = mouseX - (mouseX - posX) * factor;
+      posY = mouseY - (mouseY - posY) * factor;
+      scale = Math.max(0.08, Math.min(3.5, scale * factor));
+      updateTransform();
+    }
+
+    window.resetPosition = function() {
+      posX = window.innerWidth / 2 - 100;
+      posY = window.innerHeight / 2 - 120;
+      scale = 0.7;
+      updateTransform();
+    };
+
+    window.cancelSelection = function() {
+      selectedBatchIds = []; document.getElementById('batch-bar').classList.add('hidden');
+      renderTreesOnMap();
+    };
+
+    window.openSingleLogModal = function() { document.getElementById('modal-log').classList.remove('hidden'); };
+    window.closeSingleLogModal = function() { document.getElementById('modal-log').classList.add('hidden'); };
+    
+    window.saveSingleLog = function() {
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+      const tree = currentGarden.trees.find(t => t.id === selectedTreeId);
+      tree.logs.unshift({
+        action: document.getElementById('field-action').value,
+        material: document.getElementById('field-material').value || 'Tiêu chuẩn',
+        date: getTodayStr(),
+        notes: document.getElementById('field-notes').value
+      });
+      
+      closeSingleLogModal();
+      selectSingleTree(selectedTreeId);
+      syncGardenToCloud(activeGardenId, { trees: currentGarden.trees });
+      showToast('Đã lưu và đồng bộ lịch sử!');
+    };
+
+    window.openBatchModal = function() { document.getElementById('modal-batch').classList.remove('hidden'); };
+    window.closeBatchModal = function() { document.getElementById('modal-batch').classList.add('hidden'); };
+    
+    window.saveBatchLog = function() {
+      const action = document.getElementById('batch-action').value;
+      const material = document.getElementById('batch-material').value || 'Hàng loạt';
+      const notes = document.getElementById('batch-notes').value;
+      const today = getTodayStr();
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+
+      currentGarden.trees.forEach(tree => {
+        if (selectedBatchIds.includes(tree.id)) {
+          tree.logs.unshift({ action: action, material: material, date: today, notes: notes });
+        }
+      });
+      
+      closeBatchModal();
+      cancelSelection();
+      syncGardenToCloud(activeGardenId, { trees: currentGarden.trees });
+      showToast('Đã đồng bộ loạt lên đám mây!');
+    };
+
+    window.copyShareCode = function() {
+      const code = document.getElementById('txt-share-code').textContent;
+      const tempInput = document.createElement("input");
+      tempInput.value = code;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand("copy");
+      document.body.removeChild(tempInput);
+      showToast("📋 Đã sao chép mã! Hãy gửi cho người thân.");
+    };
+
+    function drawLassoLine() {
+      const canvas = document.getElementById('lasso-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (lassoPath.length < 2) return;
+      ctx.beginPath(); ctx.moveTo(lassoPath[0][0] + 3000, lassoPath[0][1] + 3000);
+      for (let i = 1; i < lassoPath.length; i++) ctx.lineTo(lassoPath[i][0] + 3000, lassoPath[i][1] + 3000);
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.stroke();
+    }
+
+    function clearCanvas() {
+      const canvas = document.getElementById('lasso-canvas');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function isPointInPolygon(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        let xi = poly[i][0], yi = poly[i][1];
+        let xj = poly[j][0], yj = poly[j][1];
+        if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+
+    function calculateLassoSelection() {
+      if (lassoPath.length < 3) return;
+      selectedBatchIds = [];
+      const currentGarden = gardensList.find(g => g.id === activeGardenId);
+      currentGarden.trees.forEach(tree => {
+        if (isPointInPolygon(tree.x, tree.y, lassoPath)) selectedBatchIds.push(tree.id);
+      });
+
+      const bar = document.getElementById('batch-bar');
+      if (selectedBatchIds.length > 0) {
+        selectedTreeId = null; selectSingleTree(null);
+        document.getElementById('batch-count').textContent = selectedBatchIds.length;
+        bar.classList.remove('hidden');
+        renderTreesOnMap();
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function getTodayStr() {
+      const d = new Date(); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+    }
+
+    // Khởi chạy
+    initInteraction();
+  </script>
+</body>
+</html>
